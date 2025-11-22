@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR 服务</title>
+    <style>
+        :root {
+            --primary-color: #4a6fa5;
+            --secondary-color: #6b8cbc;
+            --background-color: #f5f7fa;
+            --card-color: #ffffff;
+            --text-color: #333333;
+            --border-radius: 8px;
+            --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .description {
+            color: #666;
+            max-width: 800px;
+            margin: 0 auto 20px;
+        }
+
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .upload-section, .result-section {
+            flex: 1;
+            min-width: 300px;
+            background: var(--card-color);
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            padding: 20px;
+        }
+
+        .section-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: var(--border-radius);
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background-color: rgba(74, 111, 165, 0.05);
+        }
+
+        .upload-area i {
+            font-size: 48px;
+            color: #ccc;
+            margin-bottom: 10px;
+        }
+
+        .upload-area p {
+            margin-bottom: 10px;
+        }
+
+        .button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s;
+            display: inline-block;
+        }
+
+        .button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            margin: 15px 0;
+            border-radius: var(--border-radius);
+            display: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .result-area {
+            min-height: 200px;
+            border: 1px solid #eee;
+            border-radius: var(--border-radius);
+            padding: 15px;
+            margin-top: 15px;
+            background-color: #f9f9f9;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: var(--primary-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .config-section {
+            background: var(--card-color);
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .help-text {
+            margin-top: 5px;
+            font-size: 0.85rem;
+            color: #777;
+        }
+
+        .info-text {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .pdf-info {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: var(--border-radius);
+            display: none;
+        }
+
+        .status.success {
+            background-color: #e7f7ed;
+            color: #2d7730;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Ollama DeepSeek OCR 服务</h1>
+            <p class="description">使用本地部署的 DeepSeek-OCR 模型进行高精度文字识别，支持图像与 PDF 文档结构化提取。所有处理均在您的设备上完成，数据不会离开本地环境。</p>
+        </header>
+
+        <div class="config-section">
+            <h2 class="section-title">OCR 设置</h2>
+            <div class="form-group">
+                <label for="prompt-template">提示词模板</label>
+                <select id="prompt-template">
+                    <option value="documentMarkdown">文档转 Markdown</option>
+                    <option value="plainLayout">保留排版的通用 OCR</option>
+                    <option value="freeform">纯文本快速识别</option>
+                    <option value="figure">图表/图像解析</option>
+                    <option value="targeted">目标字段抽取</option>
+                    <option value="custom">自定义</option>
+                </select>
+                <p id="template-description" class="help-text"></p>
+            </div>
+            <div class="form-group">
+                <label for="prompt-text">OCR 提示词</label>
+                <textarea id="prompt-text">&lt;image&gt;
+&lt;|grounding|&gt;Convert the document to markdown.</textarea>
+                <p class="help-text">提示：DeepSeek-OCR 模型要求提示词中包含 <code>&lt;image&gt;</code> 占位符，以指示待识别图片位置。</p>
+            </div>
+            <p class="info-text">当前固定使用本地模型 <code>deepseek-ocr:latest</code>。</p>
+            <p class="info-text">说明：OCR 仅提取文字内容，Markdown 中不会还原原始图片。</p>
+            <button id="test-connection" class="button">测试连接</button>
+            <div id="connection-status" class="status"></div>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section">
+                <h2 class="section-title">上传素材</h2>
+                <div class="upload-area" id="upload-area">
+                    <i>📁</i>
+                    <p>点击选择图片或拖拽图片到此处</p>
+                    <p class="file-types">支持 JPG, PNG, WEBP 格式</p>
+                </div>
+                <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" style="display: none;">
+                <button id="paste-btn" class="button" style="margin-bottom: 15px;">粘贴剪贴板图片</button>
+
+                <div id="pdf-section" style="display: none;">
+                    <div class="upload-area" id="pdf-upload-area">
+                        <i>📄</i>
+                        <p>点击选择 PDF 文档或将 PDF 拖拽到此处</p>
+                        <p class="file-types">适用于「文档转 Markdown」场景</p>
+                    </div>
+                    <input type="file" id="pdf-file-input" accept="application/pdf" style="display: none;">
+                    <p id="pdf-info" class="pdf-info"></p>
+                </div>
+                
+                <div class="image-preview-container">
+                    <img id="image-preview" class="image-preview" alt="图片预览">
+                </div>
+                
+                <div class="controls">
+                    <button id="process-btn" class="button" disabled>开始 OCR 识别</button>
+                    <button id="clear-btn" class="button" disabled>清除</button>
+                </div>
+                
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>正在处理中，请稍候...</p>
+                </div>
+            </div>
+            
+            <div class="result-section">
+                <h2 class="section-title">识别结果</h2>
+                <div class="result-area" id="result-area">
+                    识别结果将显示在这里...
+                </div>
+                <div class="controls">
+                    <button id="copy-btn" class="button" disabled>复制结果</button>
+                    <button id="download-btn" class="button" disabled>下载 Markdown</button>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>基于 Ollama DeepSeek-OCR 模型构建 | 图片与文档仅在本地处理，不会被存储</p>
+        </footer>
+    </div>
+
+    <script>
+        const pdfjsLibReady = import('./pdfjs/pdf.js').then(module => {
+            try {
+                const workerUrl = new URL('./pdfjs/pdf.worker.js', window.location.href);
+                module.GlobalWorkerOptions.workerSrc = workerUrl.href;
+            } catch (error) {
+                console.error('PDF.js worker配置失败:', error);
+            }
+            return module;
+        }).catch(error => {
+            console.error('加载 PDF.js 失败:', error);
+            return null;
+        });
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            const pdfjsLib = await pdfjsLibReady;
+            if (!pdfjsLib) {
+                alert('当前环境不支持 PDF 解析，请确认 pdfjs-5.4.394-dist 目录可访问。');
+                return;
+            }
+
+            const OLLAMA_URL = 'http://localhost:11434';
+            const MODEL_NAME = 'deepseek-ocr:latest';
+            const DEFAULT_PDF_INFO = '支持上传 PDF 文档，系统将逐页识别并合并结果。';
+            const DEFAULT_RESULT_TEXT = '识别结果将显示在这里...';
+
+            // 获取DOM元素
+            const fileInput = document.getElementById('file-input');
+            const pdfFileInput = document.getElementById('pdf-file-input');
+            const uploadArea = document.getElementById('upload-area');
+            const pdfUploadArea = document.getElementById('pdf-upload-area');
+            const pdfSection = document.getElementById('pdf-section');
+            const pdfInfo = document.getElementById('pdf-info');
+            const imagePreview = document.getElementById('image-preview');
+            const processBtn = document.getElementById('process-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const copyBtn = document.getElementById('copy-btn');
+            const downloadBtn = document.getElementById('download-btn');
+            const pasteBtn = document.getElementById('paste-btn');
+            const resultArea = document.getElementById('result-area');
+            const loading = document.getElementById('loading');
+            const loadingMessage = loading.querySelector('p');
+            const defaultLoadingText = loadingMessage ? loadingMessage.textContent : '正在处理中，请稍候...';
+            const promptText = document.getElementById('prompt-text');
+            const testConnectionBtn = document.getElementById('test-connection');
+            const connectionStatus = document.getElementById('connection-status');
+            const promptTemplateSelect = document.getElementById('prompt-template');
+            const templateDescription = document.getElementById('template-description');
+
+            const promptTemplates = {
+                documentMarkdown: {
+                    prompt: '<image>\n<|grounding|>Convert the document to markdown.',
+                    description: '适用于扫描件、合同、说明书等需要保留层级、表格和列表结构的文档场景。'
+                },
+                plainLayout: {
+                    prompt: '<image>\n<|grounding|>OCR this image.',
+                    description: '适合需要保留原有排版和字段顺序的常规 OCR 任务，例如票据、表单。'
+                },
+                freeform: {
+                    prompt: '<image>\nFree OCR.',
+                    description: '用于快速提取纯文本或对排版要求不高的场景，速度更快。'
+                },
+                figure: {
+                    prompt: '<image>\nParse the figure.',
+                    description: '针对图表、流程图、统计图等视觉元素，输出描述性或结构化解读。'
+                },
+                targeted: {
+                    prompt: '<image>\nLocate <|ref|>invoice total<|/ref|>.',
+                    description: '用于抽取特定字段，请将 <code>invoice total</code> 替换为实际需要的关键字段描述。'
+                }
+            };
+
+            let currentImageBase64s = [];
+            let currentPreviewDataUrl = '';
+            let currentSourceType = null;
+            let currentPdfPageCount = 0;
+            let latestResultMarkdown = '';
+
+            applyPromptTemplate(promptTemplateSelect.value, true);
+
+            if (pasteBtn) {
+                const clipboardSupported = Boolean(navigator.clipboard && navigator.clipboard.read);
+                if (!clipboardSupported) {
+                    pasteBtn.disabled = true;
+                    pasteBtn.title = '当前浏览器不支持直接读取剪贴板图片，可尝试使用 Ctrl+V 粘贴。';
+                }
+
+                pasteBtn.addEventListener('click', async () => {
+                    try {
+                        const items = await navigator.clipboard.read();
+                        const imageItem = items.find(item => item.types.some(type => type.startsWith('image/')));
+                        if (!imageItem) {
+                            alert('剪贴板中未检测到图片，请先复制图片后再试。');
+                            return;
+                        }
+                        const type = imageItem.types.find(t => t.startsWith('image/'));
+                        const blob = await imageItem.getType(type);
+                        await loadImageFromBlob(blob);
+                    } catch (error) {
+                        console.error('读取剪贴板图片失败:', error);
+                        alert('无法直接读取剪贴板图片，请尝试使用 Ctrl+V 粘贴或手动上传。');
+                    }
+                });
+            }
+
+            document.addEventListener('paste', async (event) => {
+                const activeElement = document.activeElement;
+                if (activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA' || activeElement.isContentEditable)) {
+                    return;
+                }
+                const items = event.clipboardData?.items || [];
+                const imageItem = Array.from(items).find(item => item.type && item.type.startsWith('image/'));
+                if (!imageItem) {
+                    return;
+                }
+                event.preventDefault();
+                const blob = imageItem.getAsFile();
+                if (blob) {
+                    await loadImageFromBlob(blob);
+                }
+            });
+
+            promptTemplateSelect.addEventListener('change', () => {
+                const templateKey = promptTemplateSelect.value;
+                applyPromptTemplate(templateKey, true);
+            });
+
+            function applyPromptTemplate(key, shouldReplacePrompt) {
+                if (key === 'custom') {
+                    templateDescription.textContent = '自定义提示词后，可结合 <|grounding|>、<|ref|> 等标签设计复杂指令。请确保包含 <image> 占位符。';
+                    templateDescription.style.display = 'block';
+                    togglePdfSection(false);
+                    return;
+                }
+
+                const template = promptTemplates[key];
+                if (!template) {
+                    templateDescription.textContent = '';
+                    templateDescription.style.display = 'none';
+                    togglePdfSection(false);
+                    return;
+                }
+
+                if (shouldReplacePrompt && template.prompt) {
+                    promptText.value = template.prompt;
+                }
+
+                if (template.description) {
+                    templateDescription.innerHTML = template.description;
+                    templateDescription.style.display = 'block';
+                } else {
+                    templateDescription.textContent = '';
+                    templateDescription.style.display = 'none';
+                }
+
+                togglePdfSection(key === 'documentMarkdown');
+            }
+
+            function togglePdfSection(show) {
+                if (!pdfSection) return;
+                if (show) {
+                    pdfSection.style.display = 'block';
+                    if (!currentPdfPageCount && pdfInfo) {
+                        pdfInfo.textContent = DEFAULT_PDF_INFO;
+                    }
+                } else {
+                    pdfSection.style.display = 'none';
+                    if (currentSourceType === 'pdf') {
+                        clearSelection(false);
+                    }
+                    if (pdfInfo) {
+                        pdfInfo.textContent = '';
+                    }
+                }
+            }
+
+            function updatePreview() {
+                if (!imagePreview) return;
+                if (currentPreviewDataUrl) {
+                    imagePreview.src = currentPreviewDataUrl;
+                    imagePreview.style.display = 'block';
+                } else {
+                    imagePreview.src = '';
+                    imagePreview.style.display = 'none';
+                }
+            }
+
+            function updateActionButtons() {
+                const hasData = currentImageBase64s.length > 0;
+                processBtn.disabled = !hasData;
+                clearBtn.disabled = !hasData;
+            }
+
+            function resetResultArea() {
+                resultArea.textContent = DEFAULT_RESULT_TEXT;
+                copyBtn.disabled = true;
+                downloadBtn.disabled = true;
+                latestResultMarkdown = '';
+            }
+
+            function clearSelection(resetPdfMessage = true) {
+                currentImageBase64s = [];
+                currentPreviewDataUrl = '';
+                currentSourceType = null;
+                currentPdfPageCount = 0;
+                if (fileInput) {
+                    fileInput.value = '';
+                }
+                if (pdfFileInput) {
+                    pdfFileInput.value = '';
+                }
+                updatePreview();
+                updateActionButtons();
+                resetResultArea();
+                if (resetPdfMessage && pdfSection && pdfSection.style.display !== 'none' && pdfInfo) {
+                    pdfInfo.textContent = DEFAULT_PDF_INFO;
+                } else if (pdfInfo && pdfSection && pdfSection.style.display === 'none') {
+                    pdfInfo.textContent = '';
+                }
+            }
+
+            // 上传图片
+            uploadArea.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#4a6fa5';
+                uploadArea.style.backgroundColor = 'rgba(74, 111, 165, 0.1)';
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.borderColor = '#ccc';
+                uploadArea.style.backgroundColor = '';
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#ccc';
+                uploadArea.style.backgroundColor = '';
+
+                if (e.dataTransfer.files.length) {
+                    handleImageFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length) {
+                    handleImageFile(e.target.files[0]);
+                }
+            });
+
+            function handleImageFile(file) {
+                if (!file.type.match('image.*')) {
+                    alert('请选择图片文件！');
+                    return;
+                }
+
+                loadImageFromBlob(file);
+            }
+
+            // PDF 上传
+            if (pdfUploadArea && pdfFileInput) {
+                pdfUploadArea.addEventListener('click', () => {
+                    if (pdfSection.style.display === 'none') return;
+                    pdfFileInput.click();
+                });
+
+                pdfUploadArea.addEventListener('dragover', (e) => {
+                    if (pdfSection.style.display === 'none') return;
+                    e.preventDefault();
+                    pdfUploadArea.style.borderColor = '#4a6fa5';
+                    pdfUploadArea.style.backgroundColor = 'rgba(74, 111, 165, 0.1)';
+                });
+
+                pdfUploadArea.addEventListener('dragleave', () => {
+                    if (pdfSection.style.display === 'none') return;
+                    pdfUploadArea.style.borderColor = '#ccc';
+                    pdfUploadArea.style.backgroundColor = '';
+                });
+
+                pdfUploadArea.addEventListener('drop', (e) => {
+                    if (pdfSection.style.display === 'none') return;
+                    e.preventDefault();
+                    pdfUploadArea.style.borderColor = '#ccc';
+                    pdfUploadArea.style.backgroundColor = '';
+
+                    if (e.dataTransfer.files.length) {
+                        handlePdfFile(e.dataTransfer.files[0]);
+                    }
+                });
+
+                pdfFileInput.addEventListener('change', (e) => {
+                    if (e.target.files.length) {
+                        handlePdfFile(e.target.files[0]);
+                    }
+                });
+            }
+
+            async function handlePdfFile(file) {
+                if (!pdfjsLib) {
+                    alert('当前环境不支持 PDF 解析，请检查网络或更换浏览器。');
+                    return;
+                }
+
+                if (file.type !== 'application/pdf') {
+                    alert('请选择 PDF 文件！');
+                    return;
+                }
+
+                try {
+                    if (loadingMessage) {
+                        loadingMessage.textContent = '正在解析 PDF，请稍候...';
+                    }
+                    loading.style.display = 'block';
+
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+                    currentImageBase64s = [];
+                    currentPreviewDataUrl = '';
+                    currentSourceType = 'pdf';
+                    currentPdfPageCount = pdf.numPages;
+
+                    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                        const page = await pdf.getPage(pageNum);
+                        const viewport = page.getViewport({ scale: 1.5 });
+                        const canvas = document.createElement('canvas');
+                        const context = canvas.getContext('2d');
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        await page.render({ canvasContext: context, viewport }).promise;
+
+                        const dataUrl = canvas.toDataURL('image/png');
+                        currentImageBase64s.push(dataUrl.split(',')[1]);
+                        if (pageNum === 1) {
+                            currentPreviewDataUrl = dataUrl;
+                        }
+                    }
+
+                    if (fileInput) {
+                        fileInput.value = '';
+                    }
+
+                    updatePreview();
+                    updateActionButtons();
+                    resetResultArea();
+
+                    if (pdfInfo) {
+                        pdfInfo.textContent = `已加载 PDF，共 ${currentPdfPageCount} 页。识别时将依次处理并汇总输出。`;
+                    }
+                } catch (error) {
+                    console.error('PDF 解析错误:', error);
+                    alert('解析 PDF 时出现问题，请尝试其他文件或稍后重试。');
+                    clearSelection();
+                } finally {
+                    if (loadingMessage) {
+                        loadingMessage.textContent = defaultLoadingText;
+                    }
+                    loading.style.display = 'none';
+                }
+            }
+
+            // 处理OCR识别
+            processBtn.addEventListener('click', async () => {
+                if (!currentImageBase64s.length) {
+                    alert('请先选择图片或 PDF 文件！');
+                    return;
+                }
+
+                if (loadingMessage) {
+                    loadingMessage.textContent = defaultLoadingText;
+                }
+                loading.style.display = 'block';
+                processBtn.disabled = true;
+                resultArea.textContent = '正在识别中...';
+
+                try {
+                    const promptValue = promptText.value.trim();
+                    const isMultiPagePdf = currentSourceType === 'pdf' && currentImageBase64s.length > 1;
+                    let formattedText = '';
+
+                    if (isMultiPagePdf) {
+                        const pageResults = [];
+                        for (let index = 0; index < currentImageBase64s.length; index++) {
+                            if (loadingMessage) {
+                                loadingMessage.textContent = `正在识别第 ${index + 1}/${currentImageBase64s.length} 页...`;
+                            }
+                            const pagePrompt = ensureImageTokens(promptValue, 1);
+                            const pageText = await callOllama([currentImageBase64s[index]], pagePrompt);
+                            const cleaned = formatResponse(pageText);
+                            if (cleaned) {
+                                pageResults.push(`### 第 ${index + 1} 页\n\n${cleaned}`);
+                            }
+                        }
+                        formattedText = pageResults.join('\n\n---\n\n');
+                    } else {
+                        const finalPrompt = ensureImageTokens(promptValue, currentImageBase64s.length);
+                        const rawText = await callOllama(currentImageBase64s, finalPrompt);
+                        formattedText = formatResponse(rawText);
+                    }
+
+                    resultArea.textContent = formattedText || '未识别到文字';
+                    const hasContent = Boolean(formattedText);
+                    copyBtn.disabled = !hasContent;
+                    downloadBtn.disabled = !hasContent;
+                    latestResultMarkdown = hasContent ? formattedText : '';
+                } catch (error) {
+                    console.error('OCR处理错误:', error);
+                    if (error && error.message === 'Failed to fetch') {
+                        resultArea.textContent = '无法连接到 Ollama 服务。请确认服务已启动，并在启动前设置 OLLAMA_ORIGINS=* 以允许浏览器访问。';
+                    } else {
+                        resultArea.textContent = `错误: ${error.message}`;
+                    }
+                    copyBtn.disabled = true;
+                    downloadBtn.disabled = true;
+                    latestResultMarkdown = '';
+                } finally {
+                    loading.style.display = 'none';
+                    processBtn.disabled = false;
+                    if (loadingMessage) {
+                        loadingMessage.textContent = defaultLoadingText;
+                    }
+                }
+            });
+
+            function ensureImageTokens(promptValue, imageCount) {
+                let text = promptValue || '';
+                const imageTokenRegex = /<image(?:\s*\d*)?>/gi;
+                const existingCount = (text.match(imageTokenRegex) || []).length;
+                if (existingCount >= imageCount) {
+                    return text;
+                }
+                const needed = imageCount - existingCount;
+                const additional = Array.from({ length: needed }, () => '<image>').join('\n');
+                return `${additional}\n${text}`.trim();
+            }
+
+            // 清除功能
+            clearBtn.addEventListener('click', () => {
+                clearSelection();
+            });
+
+            // 复制结果
+            copyBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(latestResultMarkdown || '')
+                    .then(() => {
+                        alert('结果已复制到剪贴板！');
+                    })
+                    .catch(err => {
+                        console.error('复制失败:', err);
+                        alert('复制失败，请手动选择文本复制。');
+                    });
+            });
+
+            downloadBtn.addEventListener('click', () => {
+                if (!latestResultMarkdown) {
+                    return;
+                }
+
+                const blob = new Blob([latestResultMarkdown + '\n'], { type: 'text/markdown;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                link.href = url;
+                link.download = `ocr-result-${timestamp}.md`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            });
+
+            // 测试连接
+            testConnectionBtn.addEventListener('click', async () => {
+                testConnectionBtn.disabled = true;
+                testConnectionBtn.textContent = '测试中...';
+
+                try {
+                    const response = await fetch(`${OLLAMA_URL}/api/tags`);
+
+                    if (!response.ok) {
+                        throw new Error(`连接失败: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const target = MODEL_NAME.toLowerCase();
+                    const targetBase = target.replace(/:latest$/, '');
+                    const hasModel = data.models.some(model => {
+                        const name = (model.name || '').toLowerCase();
+                        const nameBase = name.replace(/:latest$/, '');
+                        return name === target || nameBase === targetBase;
+                    });
+
+                    if (hasModel) {
+                        showStatus('连接成功！模型 deepseek-ocr:latest 可用。', 'success');
+                    } else {
+                        showStatus('连接成功，但未找到 deepseek-ocr:latest 模型。', 'error');
+                    }
+
+                } catch (error) {
+                    console.error('连接测试错误:', error);
+                    if (error && error.message === 'Failed to fetch') {
+                        showStatus('无法连接到 Ollama 服务。请确认服务已启动，并在启动前设置 OLLAMA_ORIGINS=* 以允许浏览器访问。', 'error');
+                    } else {
+                        showStatus(`连接失败: ${error.message}`, 'error');
+                    }
+                } finally {
+                    testConnectionBtn.disabled = false;
+                    testConnectionBtn.textContent = '测试连接';
+                }
+            });
+
+            function showStatus(message, type) {
+                connectionStatus.textContent = message;
+                connectionStatus.className = `status ${type}`;
+                connectionStatus.style.display = 'block';
+
+                setTimeout(() => {
+                    connectionStatus.style.display = 'none';
+                }, 3000);
+            }
+
+            function formatResponse(rawText) {
+                if (!rawText) {
+                    return '';
+                }
+
+                const cleaned = rawText
+                    .replace(/<\|det\|>.*?<\|\/det\|>/gs, '')
+                    .replace(/<\|ref\|>/g, '')
+                    .replace(/<\|\/ref\|>/g, '')
+                    .replace(/\r\n/g, '\n')
+                    .replace(/\u00a0/g, ' ')
+                    .trim();
+
+                const controlTokens = new Set([
+                    'sub_title',
+                    'text',
+                    'title',
+                    'caption',
+                    'table'
+                ]);
+
+                const filteredLines = cleaned
+                    .split('\n')
+                    .map(line => line.replace(/\s+$/g, ''))
+                    .filter(line => {
+                        const normalized = line.trim().toLowerCase();
+                        if (!normalized) {
+                            return true;
+                        }
+                        return !controlTokens.has(normalized);
+                    });
+
+                return filteredLines
+                    .join('\n')
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+            }
+
+            async function callOllama(imageArray, prompt) {
+                const response = await fetch(`${OLLAMA_URL}/api/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model: MODEL_NAME,
+                        prompt,
+                        stream: false,
+                        images: imageArray
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API请求失败: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                return typeof data.response === 'string' ? data.response : '';
+            }
+
+            async function loadImageFromBlob(blob) {
+                if (!blob || !blob.type || !blob.type.startsWith('image/')) {
+                    alert('剪贴板内容不是图片，请先复制图片后再试。');
+                    return;
+                }
+
+                try {
+                    const dataUrl = await readBlobAsDataURL(blob);
+                    const base64Data = dataUrl.split(',')[1];
+                    currentImageBase64s = [base64Data];
+                    currentPreviewDataUrl = dataUrl;
+                    currentSourceType = 'image';
+                    currentPdfPageCount = 0;
+                    if (pdfInfo && pdfSection && pdfSection.style.display !== 'none') {
+                        pdfInfo.textContent = DEFAULT_PDF_INFO;
+                    }
+                    if (fileInput) {
+                        fileInput.value = '';
+                    }
+                    if (pdfFileInput) {
+                        pdfFileInput.value = '';
+                    }
+                    updatePreview();
+                    updateActionButtons();
+                    resetResultArea();
+                } catch (error) {
+                    console.error('处理剪贴板图片失败:', error);
+                    alert('处理剪贴板图片时出错，请重试或手动上传。');
+                }
+            }
+
+            function readBlobAsDataURL(blob) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
